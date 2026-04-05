@@ -1,0 +1,880 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Suwit Legends Arcade</title>
+    
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+    
+    <style>
+        :root {
+            /* --- PALET WARNA BARU (SYNTHWAVE / VAPORWAVE) --- */
+            --navy: #0b0b3b;
+            --cyan: #75fbed;
+            --ice: #c7e3f2;
+            --indigo: #6a7bc4;
+            --magenta: #eb0095;
+            --black: #000000;
+            
+            /* Standard state colors */
+            --win: #4ade80; /* Hijau */
+            --lose: #ef4444; /* Merah */
+        }
+
+        /* --- GLOBAL & RESPONSIVE STYLES --- */
+        * { box-sizing: border-box; }
+
+        body {
+            margin: 0; padding: 0; 
+            
+            /* --- BACKGROUND LUAR MESIN ARCADE --- */
+            background-color: var(--black);
+            background-image: url('assets/gambar-background-luar.jpg'); 
+            background-size: cover;
+            background-position: center;
+            background-attachment: fixed;
+            
+            font-family: 'Press Start 2P', 'Courier New', Courier, monospace;
+            color: var(--ice); display: flex; justify-content: center; align-items: center;
+            min-height: 100dvh; user-select: none; overflow: hidden; text-transform: uppercase;
+        }
+
+        .hidden { display: none !important; }
+
+        /* --- TRANSISI FADE IN, FADE OUT, & SLIDE --- */
+        .fade-in { animation: fadeInAnim 1s ease-in-out forwards; }
+        .fade-out { animation: fadeOutAnim 1s ease-in-out forwards; }
+        
+        @keyframes fadeInAnim { from { opacity: 0; } to { opacity: 1; } }
+        @keyframes fadeOutAnim { from { opacity: 1; } to { opacity: 0; } }
+
+        /* Transisi Zoom & Slide Baru (Splash ke Gamemode) */
+        .zoom-in-fade-out { animation: zoomInFadeOutAnim 0.8s cubic-bezier(0.25, 1, 0.5, 1) forwards; }
+        @keyframes zoomInFadeOutAnim {
+            0% { transform: scale(1); opacity: 1; }
+            100% { transform: scale(1.5); opacity: 0; }
+        }
+
+        .slide-up-fade-in { animation: slideUpFadeInAnim 0.6s cubic-bezier(0.25, 1, 0.5, 1) forwards; }
+        @keyframes slideUpFadeInAnim {
+            0% { transform: translateY(50px); opacity: 0; }
+            100% { transform: translateY(0); opacity: 1; }
+        }
+
+        /* Arcade Cabinet Container */
+        #arcade-cabinet {
+            position: relative; width: 100%; height: 100dvh;
+            background: var(--black); overflow: hidden; display: flex; flex-direction: column;
+        }
+
+        @media (min-width: 768px) {
+            #arcade-cabinet {
+                width: 90vw; height: 85vh; max-width: 1000px;
+                border: 8px solid var(--indigo); border-radius: 20px;
+                box-shadow: 0 0 50px rgba(106, 123, 196, 0.3), inset 0 0 20px rgba(0,0,0,1);
+            }
+        }
+
+        /* CRT Effect */
+        .crt::before {
+            content: " "; display: block; position: absolute; inset: 0;
+            background: linear-gradient(rgba(18,16,16,0) 50%, rgba(0,0,0,0.25) 50%), linear-gradient(90deg, rgba(255,0,0,0.06), rgba(0,255,0,0.02), rgba(0,0,255,0.06));
+            z-index: 50; background-size: 100% 4px, 6px 100%; pointer-events: none;
+        }
+        .crt::after {
+            content: " "; display: block; position: absolute; inset: 0;
+            background: rgba(18,16,16,0.1); opacity: 0; z-index: 50; pointer-events: none;
+            animation: flicker 0.15s infinite;
+        }
+        @keyframes flicker { 0% { opacity: 0.02; } 50% { opacity: 0.05; } 100% { opacity: 0.02; } }
+
+        /* Grid Background warna Indigo */
+        .bg-grid {
+            position: absolute; inset: 0;
+            background-image: linear-gradient(rgba(106, 123, 196, 0.15) 1px, transparent 1px), linear-gradient(90deg, rgba(106, 123, 196, 0.15) 1px, transparent 1px);
+            background-size: clamp(20px, 5vw, 40px) clamp(20px, 5vw, 40px);
+            opacity: 0.5; pointer-events: none; z-index: 1;
+        }
+
+        .blink { animation: blinker 1s linear infinite; }
+        @keyframes blinker { 50% { opacity: 0; } }
+        @keyframes float { 0% { transform: translateY(0px); } 50% { transform: translateY(-10px); } 100% { transform: translateY(0px); } }
+
+        .screen-container {
+            position: absolute; inset: 0; z-index: 10;
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            padding: 20px; background: rgba(0, 0, 0, 0.85); width: 100%; height: 100%;
+        }
+
+        /* --- STYLES UNTUK GAMBAR CUSTOM KAMU --- */
+        .img-custom-title {
+            width: 70%; max-width: 500px; max-height: 800vh; object-fit: contain; height: auto;
+            animation: float 3s ease-in-out infinite;
+            filter: drop-shadow(0 10px 10px rgba(0,0,0,0.8));
+        }
+
+        /* TOMBOL MENU (Teks Interaktif) */
+        .text-menu-btn {
+            background: transparent; color: var(--ice); border: none; padding: clamp(10px, 2vw, 15px);
+            font-family: 'Press Start 2P', monospace; font-size: clamp(14px, 4vw, 24px);
+            cursor: pointer; transition: all 0.2s; text-transform: uppercase;
+            text-shadow: 2px 2px 0px rgba(0,0,0,0.8); position: relative;
+        }
+        .text-menu-btn:hover, .text-menu-btn:focus {
+            color: var(--cyan); transform: scale(1.1); text-shadow: 4px 4px 0px rgba(0,0,0,0.9);
+        }
+        .text-menu-btn:hover::before {
+            content: "▶"; position: absolute; left: -30px; color: var(--cyan); animation: blinker 0.5s infinite;
+        }
+
+        /* Tombol OK Character Reveal */
+        .ok-btn {
+            background: transparent; color: var(--cyan); border: none;
+            font-family: 'Press Start 2P', monospace; font-size: clamp(16px, 5vw, 24px);
+            cursor: pointer; text-shadow: 2px 2px 0px #000; animation: blinker 1s infinite;
+            margin-top: 20px; transition: transform 0.2s; z-index: 10;
+        }
+        .ok-btn:hover { transform: scale(1.2); }
+
+        /* Tombol Senjata di Bawah */
+        .weapon-btn { 
+            background: rgba(0, 0, 0, 0.5); border: 2px solid var(--indigo); padding: 5px; 
+            cursor: pointer; transition: all 0.1s; border-radius: 12px;
+        }
+        .weapon-btn img { width: clamp(50px, 12vw, 90px); height: auto; filter: drop-shadow(0 4px 4px rgba(0,0,0,0.5)); border-radius: 8px; }
+        .weapon-btn:hover { transform: translateY(-5px) scale(1.1); border-color: var(--cyan); background: rgba(117, 251, 237, 0.2); }
+        .weapon-btn:active { transform: translateY(4px) scale(0.9); }
+
+        /* Gambar Senjata di Arena */
+        .full-box-choice { display: none; width: clamp(80px, 20vw, 150px); height: auto; filter: drop-shadow(5px 5px 0px rgba(0,0,0,0.8)); transition: transform 0.2s; }
+        .full-box-choice.active { display: block; animation: attack 0.3s forwards; }
+        @keyframes attack { 0% { transform: scale(0.5); opacity: 0; } 50% { transform: scale(1.2); } 100% { transform: scale(1); opacity: 1; } }
+
+        #p2-arena-box .full-box-choice { transform: scaleX(-1); }
+        #p2-arena-box .full-box-choice.active { animation: attackOpponent 0.3s forwards; }
+        @keyframes attackOpponent { 0% { transform: scaleX(-1) scale(0.5); opacity: 0; } 50% { transform: scaleX(-1) scale(1.2); } 100% { transform: scaleX(-1) scale(1); opacity: 1; } }
+
+        /* --- UI LAINNYA --- */
+        .pixel-box { 
+            background: var(--black) !important; /* BACKGROUND TETAP HITAM */
+            border: 4px solid var(--magenta); 
+            padding: clamp(15px, 5vw, 30px); 
+            text-align: center; 
+            box-shadow: 10px 10px 0 rgba(0,0,0,0.8); 
+            width: 90%; 
+            max-width: 450px; 
+            z-index: 10;
+        }
+        
+        .input-label { display: block; font-size: clamp(8px, 2vw, 10px); color: var(--cyan); margin-bottom: 8px; }
+        
+        /* Input Teks Dasar */
+        .input-group input { 
+            width: 100%; padding: clamp(8px, 2vw, 12px); 
+            background: var(--black); 
+            border: 2px solid var(--indigo); 
+            color: var(--cyan); 
+            font-family: 'Press Start 2P', monospace; 
+            font-size: clamp(10px, 2.5vw, 12px); 
+            outline: none; 
+        }
+        .input-group input:focus { border-color: var(--cyan); }
+
+        /* Input Raksasa Transparan untuk Nama & Room */
+        .arcade-input-large { 
+            background: transparent; border: none; border-bottom: 4px solid var(--magenta); 
+            color: var(--ice); font-family: 'Press Start 2P', monospace; font-size: clamp(16px, 5vw, 30px); 
+            text-align: center; padding: 10px; width: 90%; max-width: 400px; 
+            outline: none; transition: 0.3s; text-shadow: 2px 2px 0px #000;
+        }
+        .arcade-input-large:focus { border-bottom-color: var(--cyan); color: var(--cyan); }
+
+        /* MENCEGAH BROWSER AUTOFILL MENGUBAH BACKGROUND JADI PUTIH/ABU-ABU */
+        input:-webkit-autofill,
+        input:-webkit-autofill:hover, 
+        input:-webkit-autofill:focus, 
+        input:-webkit-autofill:active {
+            -webkit-box-shadow: 0 0 0 30px var(--black) inset !important;
+            -webkit-text-fill-color: var(--cyan) !important;
+            transition: background-color 5000s ease-in-out 0s;
+            caret-color: var(--cyan);
+        }
+
+        .score-header { width: 100%; display: flex; justify-content: space-between; align-items: center; padding: clamp(5px, 2vw, 10px) clamp(10px, 4vw, 20px); background: rgba(0, 0, 0, 0.9); border-bottom: 4px solid var(--indigo); }
+        .player-name { font-size: clamp(10px, 3vw, 16px); text-shadow: 2px 2px 0 #000; }
+        .bball-scoreboard { font-size: clamp(16px, 5vw, 24px); color: var(--ice); background: var(--black); padding: 5px 15px; border: 4px solid var(--ice); display: flex; align-items: center; justify-content: center;}
+        
+        .arena-middle { flex: 1; display: flex; justify-content: space-between; align-items: center; width: 100%; padding: 0 clamp(10px, 5vw, 40px); }
+        .player-box-arena { display: flex; flex-direction: column; align-items: center; width: 40%; position: relative; }
+        .arena-label { margin-top: clamp(10px, 3vw, 20px); font-size: clamp(8px, 2vw, 12px); color: var(--ice); background: var(--black); padding: 5px 10px; border: 2px solid var(--indigo); text-align: center; }
+        
+        .arena-bottom { width: 100%; display: flex; flex-direction: column; align-items: center; padding-bottom: clamp(10px, 4vw, 30px); background: linear-gradient(to top, rgba(0,0,0,0.9), transparent); }
+        #weapon-selection { display: flex; gap: clamp(10px, 3vw, 20px); justify-content: center; }
+        
+        .session-leaderboard { margin-top: clamp(10px, 3vw, 20px); width: 90%; max-width: 400px; background: rgba(0, 0, 0, 0.8); border: 2px dashed var(--indigo); padding: 10px; max-height: 100px; overflow-y: auto; }
+        .lb-title { text-align: center; color: var(--cyan); font-size: clamp(8px, 2.5vw, 12px); margin-bottom: 5px; }
+        #lb-content { list-style: none; padding: 0; margin: 0; font-size: clamp(8px, 2vw, 10px); line-height: 1.5; color: var(--ice); }
+        
+        .spinner { width: 50px; height: 50px; border: 5px solid transparent; border-top: 5px solid var(--cyan); border-right: 5px solid var(--cyan); border-radius: 50%; animation: spin 1s linear infinite; margin-bottom: 20px; }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+
+        .expand-anim {
+            width: 100% !important; height: 100% !important; max-width: none !important; max-height: none !important;
+            bottom: 0 !important; z-index: 50 !important; transition: all 0.6s ease-in-out !important;
+        }
+
+        .intense-flash {
+            position: absolute; inset: 0; background: var(--ice); z-index: 999; pointer-events: none;
+            animation: flashHit 0.2s ease-out forwards;
+        }
+        @keyframes flashHit { 0% { opacity: 0.8; } 100% { opacity: 0; } }
+
+        /* Tombol Action (Modal / Alert) */
+        .btn-connect { 
+            background: var(--cyan); color: var(--navy); 
+            border: 4px solid var(--ice); border-bottom-width: 8px; border-right-width: 8px; 
+            padding: 10px 15px; font-family: 'Press Start 2P', monospace; cursor: pointer; 
+            border-radius: 8px; transition: 0.1s; font-size: 10px; text-transform: uppercase;
+        }
+        .btn-connect:hover { transform: scale(1.05); }
+        .btn-connect:active { border-bottom-width: 4px; border-right-width: 4px; transform: translate(4px, 4px); }
+
+    </style>
+</head>
+<body>
+
+    <!-- === SLOT AUDIO & MUSIC === -->
+    <!-- Tidak perlu autoplay lagi karena BGM utama menyala setelah urutan intro selesai -->
+    <audio id="bgm-main" src="assets/audio-main-theme.mp3" loop preload="auto"></audio>
+    <audio id="bgm-loading" src="assets/audio-loading.mp3" loop preload="auto"></audio>
+    <audio id="bgm-battle" src="assets/audio-battle.mp3" loop preload="auto"></audio>
+    
+    <audio id="sfx-win" src="assets/audio-win.mp3" preload="auto"></audio>
+    <audio id="sfx-lose" src="assets/audio-lose.mp3" preload="auto"></audio>
+    <audio id="sfx-click" src="assets/audio-click.mp3" preload="auto"></audio>
+    
+    <!-- SFX KHUSUS SENJATA SAAT BENTROKAN / HIT -->
+    <audio id="sfx-hit-batu" src="assets/audio-batu-hantam.mp3" preload="auto"></audio>
+    <audio id="sfx-hit-gunting" src="assets/audio-gunting-potong.mp3" preload="auto"></audio>
+    <audio id="sfx-hit-kertas" src="assets/audio-kertas-tampar.mp3" preload="auto"></audio>
+    <audio id="sfx-hit-seri" src="assets/audio-seri-clash.mp3" preload="auto"></audio>
+
+    <!-- SFX KHUSUS HIGH FIVE DI AWAL -->
+    <audio id="sfx-highfive" src="assets/audio-highfive.mp3" preload="auto"></audio>
+
+    <!-- SFX KHUSUS UNTUK START GAME (CLICK ANYWHERE TO START) -->
+    <audio id="sfx-start" src="assets/audio-start.mp3" preload="auto"></audio>
+    <!-- ========================== -->
+
+    <div id="arcade-cabinet" class="crt">
+        <div class="bg-grid"></div>
+        <div id="flash-overlay"></div>
+
+        <!-- MODAL ALERT RETRO -->
+        <div id="retro-alert" class="hidden screen-container" style="z-index: 100; background: rgba(0,0,0,0.8);">
+            <div class="pixel-box" style="border-color: var(--ice); box-shadow: 0 0 30px rgba(199, 227, 242, 0.5);">
+                <h3 style="color: var(--ice); margin-bottom: 20px; font-size: 14px; text-shadow: 2px 2px 0px #000;">SYSTEM MESSAGE</h3>
+                <p id="retro-alert-msg" style="font-size: 10px; line-height: 1.8; margin-bottom: 30px; color: var(--ice);"></p>
+                <button class="btn-connect" onclick="document.getElementById('retro-alert').classList.add('hidden')">MENGERTI</button>
+            </div>
+        </div>
+
+        <!-- 0A. LAYAR HIGH FIVE (Pancingan Interaksi) -->
+        <!-- Layout 100% sama dengan splash screen, hanya ganti foto & teks -->
+        <div id="screen-highfive" class="screen-container" style="cursor: pointer; display: flex; flex-direction: column; justify-content: center; gap: 5vh; padding: 100px; background: var(--black); z-index: 60;" onclick="handleHighFiveClick()">
+            <!-- SLOT GAMBAR TANGAN BESAR -->
+            <img src="assets/gambar-highfive.png" alt="High Five" class="img-custom-title" style="margin: 0; z-index: 5; width: 50%; max-width: 600px;">
+
+            <div class="blink" style="font-size: clamp(10px, 3vw, 16px); color: var(--cyan); margin: 0; z-index: 2; text-shadow: 2px 2px 0px #000;">
+                ▶ HIGH FIVE! ◀
+            </div>
+            
+            <div style="position: absolute; bottom: 20px; font-size: 8px; color: var(--indigo); z-index: 2;">
+                © 2026 DWIPAYANA STUDIOS
+            </div>
+        </div>
+
+        <!-- 0B. LAYAR LOGO STUDIO (Transisi sebelum game mulai) -->
+        <div id="screen-logo" class="hidden screen-container" style="background: var(--black); z-index: 55; justify-content: center; align-items: center;">
+            <!-- SLOT GAMBAR LOGO GAME/STUDIO -->
+            <img src="assets/gambar-logo.png" alt="Studio Logo" style="width: 20%; max-width: 500px; object-fit: contain; filter: drop-shadow(0 0 20px rgba(117, 251, 237, 0.5));">
+        </div>
+
+        <!-- 0. SPLASH SCREEN UTAMA (Kini disembunyikan di awal, akan muncul setelah logo) -->
+        <div id="splash-screen" class="hidden screen-container" style="cursor: pointer; display: flex; flex-direction: column; justify-content: center; gap: 5vh; padding: 100px; background: var(--black); z-index: 50;" onclick="startGameFlow()">
+            <img src="assets/gambar-judul-game.png" alt="Suwit Legends" class="img-custom-title" style="margin: 0; z-index: 5;">
+
+            <div class="blink" style="font-size: clamp(10px, 3vw, 16px); color: var(--ice); margin: 0; z-index: 2; text-shadow: 2px 2px 0px #000;">
+                ▶ CLICK ANYWHERE TO START ◀
+            </div>
+            
+            <div style="position: absolute; bottom: 20px; font-size: 8px; color: var(--indigo); z-index: 2;">
+                © 2026 DWIPAYANA STUDIOS
+            </div>
+        </div>
+
+        <!-- 1. LOBBY AREA -->
+        <div id="lobby-area" class="hidden screen-container" style="background: rgba(0, 0, 0, 0.9);">
+            <img id="hover-bg-preview" src="" alt="" style="position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity 0.3s ease; z-index: 0; filter: brightness(0.4) blur(2px);">
+            <div style="z-index: 2; display: flex; flex-direction: column; align-items: center; width: 100%;">
+                <img src="assets/gambar-gamemode.png" alt="Suwit Legends" style="width: 400px; margin-bottom: 0PX; filter: drop-shadow(0 5px 5px rgba(0,0,0,0.8));">
+                <div id="menu-container" style="display: flex; flex-direction: column; gap: 30px; align-items: center; width: 100%;">
+                    <button class="text-menu-btn" onmouseenter="setPreviewBg('assets/bg-multiplayer.png')" onmouseleave="clearPreviewBg()" ontouchstart="setPreviewBg('assets/bg-multiplayer.png')" onclick="chooseMode('PvP')">MULTIPLAYER</button>
+                    <button class="text-menu-btn" onmouseenter="setPreviewBg('assets/bg-boss.png')" onmouseleave="clearPreviewBg()" ontouchstart="setPreviewBg('assets/bg-boss.png')" onclick="chooseMode('PvE')">BOSS FIGHT</button>
+                    <button class="text-menu-btn" onmouseenter="setPreviewBg('assets/bg-leaderboard.png')" onmouseleave="clearPreviewBg()" ontouchstart="setPreviewBg('assets/bg-leaderboard.png')" onclick="chooseMode('Leaderboard')">LEADERBOARD</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 2A. SETUP NAMA & REVEAL KARAKTER (Latar Dalam Hitam Peat) -->
+        <div class="hidden screen-container" id="setup-name-area" style="justify-content: flex-start; padding-top: 10vh; background: rgba(0, 0, 0, 0.95);">
+            <img src="assets/gambar-judul-nama.png" alt="Siapa Nama Karaktermu?" style="width: 110%; max-width: 400px; height: auto; filter: drop-shadow(0 5px 5px rgba(0,0,0,0.8)); margin-bottom: 10px; z-index: 5;">
+            
+            <div style="z-index: 5; width: 100%; display: flex; flex-direction: column; align-items: center;">
+                <input type="text" id="setup-username" placeholder="NAMA..." autocomplete="off" maxlength="10" class="arcade-input-large" oninput="handleNameReveal(this.value)">
+                
+                <button id="btn-next-room" class="ok-btn hidden" onclick="transitionToRoom()">▶ OK ◀</button>
+                
+                <!-- Tombol Kembali -->
+                <button class="ok-btn" style="color: var(--magenta); font-size: 12px; margin-top: 15px; animation: none;" onclick="showScreen('lobby-area')">KEMBALI</button>
+            </div>
+            
+            <img id="reveal-character-img" src="assets/gambar-karakter-kamu.png" alt="Karakter" style="position: absolute; bottom: 0; width: 100%; height: 65vh; object-fit: contain; opacity: 0.1; filter: blur(20px) brightness(0); transition: filter 0.4s, opacity 0.4s; z-index: 1;">
+        </div>
+
+        <!-- 2B. SETUP ROOM CODE (Latar Dalam Hitam Pekat dengan efek karakter membesar) -->
+        <div class="hidden screen-container" id="setup-room-area" style="justify-content: center; background: rgba(0, 0, 0, 0.95);">
+            <img src="assets/gambar-karakter-kamu.png" alt="BG" style="position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; filter: brightness(0.2); z-index: 0;">
+            
+            <div style="z-index: 5; display: flex; flex-direction: column; align-items: center; width: 100%;">
+                <img src="assets/gambar-judul-room.png" alt="Kode Arena" style="width: 90%; max-width: 400px; height: auto; filter: drop-shadow(0 5px 5px rgba(0,0,0,0.8)); margin-bottom: 20px;">
+                <input type="text" id="setup-room-id" placeholder="KODE..." autocomplete="off" maxlength="8" class="arcade-input-large" oninput="this.value = this.value.toUpperCase()">
+                
+                <div style="display: flex; flex-direction: column; align-items: center; gap: 15px; margin-top: 40px;">
+                    <button class="ok-btn" onclick="connectGame()" style="margin: 0;">▶ MULAI ◀</button>
+                    <button class="ok-btn" style="color: var(--magenta); font-size: 12px; animation: none; margin: 0;" onclick="showScreen('setup-name-area')">KEMBALI</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 3. LOADING AREA -->
+        <div class="hidden screen-container" id="loading-area" style="background: rgba(0, 0, 0, 0.9);">
+            <video autoplay loop muted playsinline style="position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0.4; z-index: 0; filter: blur(2px);">
+                <source src="assets/video-loading-bg.mp4" type="video/mp4">
+            </video>
+            <div style="text-align: center; margin-bottom: 40px; border: 2px solid var(--cyan); padding: 15px 30px; background: rgba(117, 251, 237, 0.05); box-shadow: 0 0 20px rgba(117, 251, 237, 0.2); border-radius: 8px; z-index: 1;">
+                <div style="font-size: clamp(8px, 2vw, 10px); color: var(--ice); margin-bottom: 10px; letter-spacing: 2px;">MENCARI LAWAN DI ARENA</div>
+                <div id="display-room-code" class="blink" style="font-size: clamp(24px, 6vw, 36px); color: var(--cyan); text-shadow: 0 0 10px rgba(117, 251, 237, 0.8), 2px 2px 0px #000; letter-spacing: 4px;">...</div>
+            </div>
+            <div class="spinner" style="z-index: 1;"></div>
+            <p style="color:var(--cyan); font-weight:bold; font-size:14px; z-index: 1; animation: blinker 1.5s linear infinite;">MENCARI LAWAN...</p>
+        </div>
+
+        <!-- 4. GAME AREA -->
+        <div class="hidden screen-container" id="game-area" style="background: rgba(0,0,0,0.9);">
+            <div class="score-header">
+                <div style="display: flex; flex-direction: column; align-items: flex-start;">
+                    <span id="ui-p1-name" class="player-name" style="color: var(--cyan);">DWIPA</span>
+                    <span id="ui-p1-hearts" style="font-size: clamp(10px, 3vw, 14px); margin-top: 5px; filter: drop-shadow(2px 2px 0 #000);">💖💖💖</span>
+                </div>
+                <div class="bball-scoreboard">
+                    <span id="ui-p1-score" style="color: var(--cyan);">0</span>
+                    <span style="margin: 0 10px; color: var(--indigo);">:</span>
+                    <span id="ui-p2-score" style="color: var(--magenta);">0</span>
+                </div>
+                <div style="display: flex; flex-direction: column; align-items: flex-end;">
+                    <span id="ui-p2-name" class="player-name" style="color: var(--magenta);">LAWAN</span>
+                    <span id="ui-p2-hearts" style="font-size: clamp(10px, 3vw, 14px); margin-top: 5px; filter: drop-shadow(2px 2px 0 #000);">💖💖💖</span>
+                </div>
+            </div>
+
+            <div class="arena-middle">
+                <!-- ARENA PLAYER 1 -->
+                <div class="player-box-arena" id="p1-arena-box">
+                    <img src="assets/gambar-batu.png" class="full-box-choice" id="img-full-p1-batu" alt="Batu">
+                    <img src="assets/gambar-gunting.png" class="full-box-choice" id="img-full-p1-gunting" alt="Gunting">
+                    <img src="assets/gambar-kertas.png" class="full-box-choice" id="img-full-p1-kertas" alt="Kertas">
+                    <span class="arena-label" id="p1-choice-label">PLAYER 1</span>
+                </div>
+                
+                <div style="font-size: clamp(20px, 6vw, 30px); color: var(--ice); font-weight: bold; font-style: italic; text-shadow: 2px 2px 0 #000;">VS</div>
+
+                <!-- ARENA PLAYER 2 -->
+                <div class="player-box-arena" id="p2-arena-box" style="position: relative;">
+                    <!-- SPEECH BUBBLE BOS GEMINI -->
+                    <div id="boss-speech" class="hidden" style="position: absolute; top: -60px; right: -20px; background: var(--black); color: var(--ice); padding: 10px; border: 4px solid var(--magenta); font-family: 'Press Start 2P', monospace; font-size: 8px; border-radius: 10px; z-index: 20; width: 160px; line-height: 1.5; text-align: center; filter: drop-shadow(4px 4px 0px rgba(0,0,0,0.8));">
+                        <div style="position: absolute; bottom: -10px; right: 30px; width: 0; height: 0; border-left: 10px solid transparent; border-right: 10px solid transparent; border-top: 10px solid var(--magenta);"></div>
+                        <span id="boss-speech-text"></span>
+                    </div>
+                    <img src="assets/gambar-batu.png" class="full-box-choice" id="img-full-p2-batu" alt="Batu">
+                    <img src="assets/gambar-gunting.png" class="full-box-choice" id="img-full-p2-gunting" alt="Gunting">
+                    <img src="assets/gambar-kertas.png" class="full-box-choice" id="img-full-p2-kertas" alt="Kertas">
+                    <span class="arena-label" id="p2-choice-label">PLAYER 2</span>
+                </div>
+            </div>
+
+            <div class="arena-bottom">
+                <div id="game-controls">
+                    <div id="weapon-selection">
+                        <button class="weapon-btn" onclick="sendChoice('batu')"><img src="assets/gambar-batu.png" alt="Tombol Batu"></button>
+                        <button class="weapon-btn" onclick="sendChoice('gunting')"><img src="assets/gambar-gunting.png" alt="Tombol Gunting"></button>
+                        <button class="weapon-btn" onclick="sendChoice('kertas')"><img src="assets/gambar-kertas.png" alt="Tombol Kertas"></button>
+                    </div>
+                    <div id="waiting-selection" class="hidden blink" style="color:var(--cyan); font-size:clamp(10px, 3vw, 14px); margin-top:20px; text-align:center;">MENUNGGU LAWAN...</div>
+                </div>
+                <div class="session-leaderboard">
+                    <div class="lb-title" id="lb-header">🏆 SESSION RANK 🏆</div>
+                    <ul id="lb-content"><li style="color: var(--ice); text-align: center;">Memuat...</li></ul>
+                </div>
+            </div>
+        </div>
+
+        <!-- 5. RESULT SCREEN -->
+        <div id="result-screen" class="hidden screen-container" style="background: rgba(0, 0, 0, 0.95);">
+            <div style="text-align: center;">
+                <img src="assets/gambar-trofi.png" id="result-trophy-img" style="width: 150px; margin-bottom: 20px; display: none;" alt="Trofi">
+                <h1 id="result-title" style="font-size: clamp(30px, 10vw, 50px); margin-bottom: 20px; text-shadow: 0 0 20px currentColor;">K.O.</h1>
+                <p id="result-detail" style="font-size: clamp(10px, 3vw, 14px); margin-bottom: 40px; color: var(--ice); letter-spacing: 2px;"></p>
+                <div style="display: flex; gap: 15px; justify-content: center; flex-wrap: wrap;">
+                    <button class="ok-btn" onclick="rematch()" style="margin: 0;">REMATCH</button>
+                    <button class="ok-btn" style="color: var(--magenta); animation: none; margin: 0;" onclick="backToMainMenu()">MENU</button>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- JAVASCRIPT LOGIC -->
+    <script>
+        // === SCRIPT FALLBACK UNTUK PREVIEW CANVAS ===
+        window.addEventListener('error', function(e) {
+            if (e.target.tagName === 'IMG') {
+                const src = e.target.getAttribute('src');
+                const alt = e.target.getAttribute('alt') || 'IMG';
+                
+                let svgContent = `<text y=".9em" font-size="90">📦</text>`;
+                if (src.includes('batu')) svgContent = `<text y=".9em" font-size="90">✊</text>`;
+                else if (src.includes('gunting')) svgContent = `<text y=".9em" font-size="90">✌️</text>`;
+                else if (src.includes('kertas')) svgContent = `<text y=".9em" font-size="90">✋</text>`;
+                else if (src.includes('trofi')) svgContent = `<text y=".9em" font-size="90">🏆</text>`;
+                else if (src.includes('tengkorak')) svgContent = `<text y=".9em" font-size="90">💀</text>`;
+                else if (src.includes('highfive')) svgContent = `<text y=".9em" font-size="90">✋</text>`;
+                else if (src.includes('logo')) svgContent = `<text y=".9em" font-size="90">🏢</text>`;
+                else {
+                    svgContent = `<rect width="100" height="100" fill="%23222"/><text x="50" y="50" dominant-baseline="middle" text-anchor="middle" font-family="monospace" font-size="12" fill="%2375fbed">${alt}</text>`;
+                }
+                
+                e.target.src = `data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">${svgContent}</svg>`;
+            }
+        }, true);
+        // ===========================================
+
+        // === AUDIO MANAGER ===
+        const bgms = ['bgm-main', 'bgm-loading', 'bgm-battle'];
+        
+        function playBGM(trackId) {
+            bgms.forEach(id => {
+                const audio = document.getElementById(id);
+                if (audio) {
+                    if (id === trackId) {
+                        let playPromise = audio.play();
+                        if (playPromise !== undefined) {
+                            playPromise.catch(e => { console.log("Menunggu interaksi user...", e); });
+                        }
+                    } else {
+                        audio.pause();
+                        audio.currentTime = 0;
+                    }
+                }
+            });
+        }
+
+        function stopAllBGM() {
+            bgms.forEach(id => {
+                const audio = document.getElementById(id);
+                if (audio) { audio.pause(); audio.currentTime = 0; }
+            });
+        }
+
+        function playSFX(trackId) {
+            const sfx = document.getElementById(trackId);
+            if (sfx) {
+                sfx.currentTime = 0; 
+                sfx.play().catch(e => console.log("Audio diblokir browser:", e));
+            }
+        }
+        // =====================
+
+        // === URUTAN LAYAR AWAL (INTRO SEQUENCE) ===
+        function handleHighFiveClick() {
+            // Nonaktifkan klik ulang
+            document.getElementById('screen-highfive').onclick = null; 
+            
+            // 1. Putar SFX High Five Custom
+            playSFX('sfx-highfive');
+            
+            const scrHighFive = document.getElementById('screen-highfive');
+            const scrLogo = document.getElementById('screen-logo');
+            const scrSplash = document.getElementById('splash-screen');
+
+            // 2. High Five Fade Out
+            scrHighFive.classList.add('fade-out');
+            
+            setTimeout(() => {
+                scrHighFive.classList.add('hidden');
+                
+                // 3. Logo Fade In
+                scrLogo.classList.remove('hidden');
+                scrLogo.classList.add('fade-in');
+                
+                setTimeout(() => {
+                    // 4. Logo Fade Out
+                    scrLogo.classList.remove('fade-in'); // Hapus class fade-in sebelumnya
+                    scrLogo.classList.add('fade-out');
+                    
+                    setTimeout(() => {
+                        scrLogo.classList.add('hidden');
+                        
+                        // 5. Main Splash Fade In
+                        scrSplash.classList.remove('hidden');
+                        scrSplash.classList.add('fade-in');
+                        
+                        // 6. Jreng! BGM Utama Menyala!
+                        playBGM('bgm-main'); 
+                        
+                    }, 1000); // Waktu animasi fade-out logo selesai
+                }, 2000); // Waktu logo menetap di layar (2 detik)
+            }, 1000); // Waktu animasi fade-out high five selesai
+        }
+
+        function startGameFlow() {
+            playSFX('sfx-start'); 
+            
+            const splash = document.getElementById('splash-screen');
+            const lobby = document.getElementById('lobby-area');
+            
+            // Cegah klik berulang saat transisi sedang berjalan
+            splash.onclick = null;
+            
+            // Transisi layar judul seolah-olah kita "masuk" ke dalam mesin (zoom in fade out)
+            splash.classList.remove('fade-in'); 
+            splash.classList.add('zoom-in-fade-out');
+            
+            // Tunggu hingga animasi zoom in selesai, lalu munculkan lobby
+            setTimeout(() => {
+                showScreen('lobby-area');
+                // Menu gamemode muncul secara halus dari bawah (slide up fade in)
+                lobby.classList.add('slide-up-fade-in'); 
+            }, 800); // Sinkron dengan durasi zoomInFadeOutAnim di CSS (0.8s)
+        }
+        // =====================
+
+        const apiKey = "";
+        const AWS_WS_URL = "wss://i5lycc5r79.execute-api.us-east-1.amazonaws.com/production/";
+        
+        let ws; let myUsername = ""; let myRoomId = ""; let currentOpponent = "Lawan";
+        let roundWin = 0; let roundLose = 0; 
+        let permanentDbScores = []; let tempSessionScores = {}; let isEasterEggActive = false;
+        let isPvE = false;
+
+        function showRetroAlert(msg) {
+            document.getElementById('retro-alert-msg').innerText = msg;
+            document.getElementById('retro-alert').classList.remove('hidden');
+        }
+
+        function setPreviewBg(imgSrc) {
+            const bgElement = document.getElementById('hover-bg-preview');
+            bgElement.src = imgSrc; bgElement.style.opacity = "0.7"; 
+        }
+        function clearPreviewBg() { document.getElementById('hover-bg-preview').style.opacity = "0"; }
+
+        function showScreen(screenId) {
+            ['screen-highfive', 'screen-logo', 'splash-screen', 'lobby-area', 'setup-name-area', 'setup-room-area', 'loading-area', 'game-area', 'result-screen', 'retro-alert'].forEach(id => {
+                const el = document.getElementById(id);
+                el.classList.add('hidden');
+                // Bersihkan class animasi agar tidak bentrok atau nyangkut saat bolak-balik menu
+                el.classList.remove('fade-in', 'fade-out', 'zoom-in-fade-out', 'slide-up-fade-in');
+            });
+            clearPreviewBg(); 
+            document.getElementById(screenId).classList.remove('hidden');
+        }
+
+        function chooseMode(mode) {
+            playSFX('sfx-click');
+            if (mode === 'PvP') { 
+                isPvE = false; 
+                setTimeout(() => showScreen('setup-name-area'), 300);
+            } 
+            else if (mode === 'PvE') { 
+                isPvE = true; 
+                setTimeout(() => showScreen('setup-name-area'), 300);
+            } 
+            else { showRetroAlert("MODE INI SEDANG DALAM PENGEMBANGAN!"); }
+        }
+
+        function handleNameReveal(val) {
+            const len = val.trim().length;
+            const img = document.getElementById('reveal-character-img');
+            const btn = document.getElementById('btn-next-room');
+            
+            let progress = Math.min(len / 4, 1); 
+            let blurVal = 20 - (progress * 20); let brightVal = 0 + progress; let opacVal = 0.1 + (progress * 0.9); 
+            
+            img.style.filter = `blur(${blurVal}px) brightness(${brightVal})`; 
+            img.style.opacity = opacVal;
+            
+            if (len >= 4) btn.classList.remove('hidden'); 
+            else btn.classList.add('hidden');
+        }
+
+        function transitionToRoom() {
+            playSFX('sfx-click');
+            const img = document.getElementById('reveal-character-img');
+            img.classList.add('expand-anim');
+            setTimeout(() => {
+                img.classList.remove('expand-anim'); 
+                if (isPvE) {
+                    myUsername = document.getElementById('setup-username').value.trim().toUpperCase() || "PLAYER";
+                    currentOpponent = "✨ OMEGA AI";
+                    document.getElementById('ui-p1-name').innerText = myUsername.substring(0,8);
+                    document.getElementById('ui-p2-name').innerText = currentOpponent.substring(0,10);
+                    playBGM('bgm-battle'); // Mulai BGM Battle
+                    showScreen('game-area'); 
+                    resetArenaUI();
+                } else { 
+                    showScreen('setup-room-area'); 
+                }
+            }, 600);
+        }
+
+        function resetArenaUI() {
+            document.querySelectorAll('.full-box-choice').forEach(el => el.classList.remove('active'));
+            document.getElementById('p1-choice-label').innerText = myUsername;
+            document.getElementById('p2-choice-label').innerText = currentOpponent;
+            document.getElementById('weapon-selection').classList.remove('hidden');
+            document.getElementById('waiting-selection').classList.add('hidden');
+            
+            const renderHearts = (hp) => '💖'.repeat(Math.max(0, hp)) + '🖤'.repeat(Math.max(0, 3 - hp));
+            document.getElementById('ui-p1-hearts').innerText = renderHearts(3 - roundLose);
+            document.getElementById('ui-p2-hearts').innerText = renderHearts(3 - roundWin);
+            
+            const bossSpeech = document.getElementById('boss-speech');
+            if(bossSpeech) bossSpeech.classList.add('hidden');
+        }
+
+        function backToMainMenu() { if(ws) ws.close(); location.reload(); }
+
+        function triggerEasterEggCheck(lawan) {
+            const p1 = myUsername.toLowerCase(); const p2 = lawan.toLowerCase();
+            if ((p1.includes("prabowo") || p2.includes("prabowo")) && (p1.includes("ganjar") || p2.includes("ganjar"))) {
+                isEasterEggActive = true; document.getElementById('lb-header').innerText = "🎙️ SKOR DEBAT 🎙️"; renderLeaderboard();
+            }
+        }
+
+        function connectGame() {
+            playSFX('sfx-click');
+            myUsername = document.getElementById('setup-username').value.trim();
+            myRoomId = document.getElementById('setup-room-id').value.trim().toUpperCase(); 
+            
+            if (!myUsername || !myRoomId) { showRetroAlert("NAMA DAN KODE ARENA WAJIB DIISI!"); return; }
+            
+            document.getElementById('display-room-code').innerText = myRoomId;
+            document.getElementById('p1-choice-label').innerText = myUsername;
+            playBGM('bgm-loading'); // Mulai BGM Loading
+            showScreen('loading-area');
+
+            ws = new WebSocket(AWS_WS_URL);
+            ws.onopen = function() { 
+                ws.send(JSON.stringify({ action: "play", choice: "join", username: myUsername, roomId: myRoomId })); 
+                ws.send(JSON.stringify({ action: "play", choice: "get_leaderboard" }));
+            };
+
+            ws.onmessage = function(event) {
+                try {
+                    const data = JSON.parse(event.data);
+                    if (data.message === 'MatchReady') {
+                        currentOpponent = data.opponentName;
+                        triggerEasterEggCheck(currentOpponent);
+                        document.getElementById('ui-p1-name').innerText = myUsername.substring(0,8);
+                        document.getElementById('ui-p2-name').innerText = currentOpponent.substring(0,8);
+                        playBGM('bgm-battle'); // Mulai BGM Battle
+                        showScreen('game-area'); resetArenaUI();
+                    } 
+                    else if (data.message === 'Hasil Akhir') { kalkulasiHasil(data.you, data.opponent, data.result, data.opponentName); }
+                    else if (data.message === 'LeaderboardUpdate') { permanentDbScores = data.leaderboard; renderLeaderboard(); }
+                    else if (data.message === 'TempWinUpdate') {
+                        let winner = data.winnerName; tempSessionScores[winner] = (tempSessionScores[winner] || 0) + 1; renderLeaderboard();
+                    }
+                } catch (e) { console.error("WS Parse error", e); }
+            };
+            ws.onclose = function() { showRetroAlert("KONEKSI KE SERVER TERPUTUS."); setTimeout(() => showScreen('splash-screen'), 2000); };
+        }
+
+        function renderLeaderboard() {
+            const lbContent = document.getElementById('lb-content'); lbContent.innerHTML = "";
+            let combinedScores = [];
+            permanentDbScores.forEach(p => { if(p && p.username) combinedScores.push({ name: p.username, wins: p.globalWins || 0, isPermanent: true }); });
+            for (const [name, wins] of Object.entries(tempSessionScores)) {
+                let existingPlayer = combinedScores.find(p => p.name === name);
+                if (existingPlayer) { existingPlayer.wins += wins; existingPlayer.isPermanent = false; } 
+                else { combinedScores.push({ name: name, wins: wins, isPermanent: false }); }
+            }
+            if (isEasterEggActive) {
+                combinedScores = combinedScores.filter(p => p.name.toLowerCase().includes("prabowo") || p.name.toLowerCase().includes("ganjar"));
+                if(!combinedScores.find(p => p.name.toLowerCase().includes("prabowo"))) combinedScores.push({ name: "Prabowo", 0: 0, isPermanent: false });
+                if(!combinedScores.find(p => p.name.toLowerCase().includes("ganjar"))) combinedScores.push({ name: "Ganjar", wins: 0, isPermanent: false });
+            }
+            combinedScores.sort((a, b) => b.wins - a.wins);
+            combinedScores.forEach(p => {
+                let warna = p.isPermanent ? 'var(--cyan)' : 'var(--indigo)';
+                if (isEasterEggActive) warna = '#ffcccc'; 
+                let shortName = p.name.length > 8 ? p.name.substring(0, 8) + '..' : p.name;
+                lbContent.innerHTML += `<li style="display:flex; justify-content:space-between;"><span>${shortName}</span> <span style="color:${warna};">${p.wins}W</span></li>`;
+            });
+            if (combinedScores.length === 0) lbContent.innerHTML = "<li style='text-align:center;'>Belum ada data</li>";
+        }
+
+        async function fetchWithRetry(url, options, retries = 5) {
+            const delays = [1000, 2000, 4000, 8000, 16000];
+            for (let i = 0; i < retries; i++) {
+                try {
+                    const response = await fetch(url, options);
+                    if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
+                    return await response.json();
+                } catch (error) {
+                    if (i === retries - 1) throw error;
+                    await new Promise(resolve => setTimeout(resolve, delays[i]));
+                }
+            }
+        }
+
+        // --- HANYA ADA BOSS AI ---
+        async function generateBossTaunt(playerName, playerChoice, bossChoice, result) {
+            if (!apiKey) return "SAYA OMEGA AI, SIAP MENGHANCURKANMU!";
+            const prompt = `Pemain ('${playerName}') memilih ${playerChoice}, dan kamu memilih ${bossChoice}. Hasilnya untuk pemain: ${result}. Berikan SATU kalimat ejekan (taunting) pedas (maks 10 kata) bergaya bos dingdong dalam bahasa Indonesia. Jangan pakai tanda kutip.`;
+            try {
+                const data = await fetchWithRetry(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${apiKey}`, {
+                    method: 'POST', headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        contents: [{ parts: [{ text: prompt }] }],
+                        systemInstruction: { parts: [{ text: "Kamu adalah 'OMEGA AI', boss terakhir yang angkuh dan meremehkan." }] }
+                    })
+                });
+                return data.candidates[0].content.parts[0].text.replace(/['"]/g, '').trim();
+            } catch (e) { console.error("Gemini API Error:", e); return "SISTEM ERROR... TAPI KAU TETAP AKAN KALAH!"; }
+        }
+
+        function sendChoice(choice) {
+            playSFX('sfx-click');
+            if (isPvE) {
+                document.getElementById('weapon-selection').classList.add('hidden');
+                document.getElementById('waiting-selection').classList.remove('hidden');
+                document.getElementById('waiting-selection').innerText = "✨ OMEGA AI BERPIKIR...";
+
+                document.querySelectorAll('#p1-arena-box .full-box-choice').forEach(el => el.classList.remove('active'));
+                const myImage = document.getElementById(`assets/img-full-p1-${choice}`);
+                if (myImage) myImage.classList.add('active');
+                document.getElementById('p1-choice-label').innerText = "SIAP!";
+
+                setTimeout(async () => {
+                    const choices = ['batu', 'gunting', 'kertas'];
+                    const bossChoice = choices[Math.floor(Math.random() * choices.length)];
+                    let hasil = 'Seri!';
+                    if ((choice === 'batu' && bossChoice === 'gunting') || (choice === 'gunting' && bossChoice === 'kertas') || (choice === 'kertas' && bossChoice === 'batu')) {
+                        hasil = 'Menang!';
+                    } else if (choice !== bossChoice) { hasil = 'Kalah!'; }
+
+                    kalkulasiHasil(choice, bossChoice, hasil, "✨ OMEGA AI");
+
+                    if (roundWin < 3 && roundLose < 3) {
+                        const tauntText = await generateBossTaunt(myUsername, choice, bossChoice, hasil);
+                        const speechBubble = document.getElementById('boss-speech');
+                        document.getElementById('boss-speech-text').innerText = tauntText;
+                        speechBubble.classList.remove('hidden');
+                    }
+                }, 1000);
+            } else if (ws && ws.readyState === WebSocket.OPEN) {
+                ws.send(JSON.stringify({ action: "play", choice: choice, username: myUsername, roomId: myRoomId }));
+                document.getElementById('weapon-selection').classList.add('hidden');
+                document.getElementById('waiting-selection').classList.remove('hidden');
+                document.querySelectorAll('#p1-arena-box .full-box-choice').forEach(el => el.classList.remove('active'));
+                const myImage = document.getElementById(`assets/img-full-p1-${choice}`);
+                if (myImage) myImage.classList.add('active');
+                document.getElementById('p1-choice-label').innerText = "SIAP!";
+                document.getElementById('p2-choice-label').innerText = "MENUNGGU...";
+            }
+        }
+
+        function kalkulasiHasil(saya, lawan, hasil, oppName) {
+            if(oppName) currentOpponent = oppName;
+            document.querySelectorAll('.full-box-choice').forEach(el => el.classList.remove('active'));
+            document.getElementById(`img-full-p1-${saya}`).classList.add('active');
+            document.getElementById(`img-full-p2-${lawan}`).classList.add('active');
+
+            if (hasil === 'Menang!') roundWin++; else if (hasil === 'Kalah!') roundLose++;
+
+            document.getElementById('ui-p1-score').innerText = roundWin;
+            document.getElementById('ui-p2-score').innerText = roundLose;
+
+            const renderHearts = (hp) => '💖'.repeat(Math.max(0, hp)) + '🖤'.repeat(Math.max(0, 3 - hp));
+            document.getElementById('ui-p1-hearts').innerText = renderHearts(3 - roundLose);
+            document.getElementById('ui-p2-hearts').innerText = renderHearts(3 - roundWin);
+
+            const cabinet = document.getElementById('arcade-cabinet');
+            if(hasil !== 'Seri!') {
+                // Mainkan SFX khusus sesuai senjata mana yang menang (yang menghasilkan pukulan)
+                let senjataMenang = (hasil === 'Menang!') ? saya : lawan;
+                playSFX('sfx-hit-' + senjataMenang); 
+                
+                const flashOverlay = document.getElementById('flash-overlay');
+                flashOverlay.className = "intense-flash"; setTimeout(() => flashOverlay.className = "", 200);
+                cabinet.style.transform = "translate(15px, 15px) rotate(2deg)";
+                setTimeout(() => cabinet.style.transform = "translate(-15px, -10px) rotate(-2deg)", 50);
+                setTimeout(() => cabinet.style.transform = "translate(10px, -15px) rotate(1deg)", 100);
+                setTimeout(() => cabinet.style.transform = "translate(-10px, 10px) rotate(-1deg)", 150);
+                setTimeout(() => cabinet.style.transform = "translate(0, 0)", 200);
+            } else {
+                playSFX('sfx-hit-seri'); // Suara bentrokan biasa kalau seri
+            }
+
+            if (roundWin >= 3 || roundLose >= 3) {
+                if (roundWin >= 3 && !isPvE && ws) ws.send(JSON.stringify({ action: "play", choice: "claim_match_win", username: myUsername, roomId: myRoomId }));
+                tampilkanLayarHasilMario(roundWin >= 3);
+            } else { setTimeout(() => { resetArenaUI(); }, 2000); }
+        }
+
+        function tampilkanLayarHasilMario(apakahPemainMenang) {
+            stopAllBGM(); // Matikan lagu arena
+            const title = document.getElementById('result-title');
+            const trophyImg = document.getElementById('result-trophy-img');
+            const detail = document.getElementById('result-detail');
+
+            detail.innerText = `${myUsername} [${roundWin}] - [${roundLose}] ${currentOpponent}`;
+            trophyImg.style.display = "inline-block";
+
+            if (apakahPemainMenang) {
+                playSFX('sfx-win');
+                title.innerText = isEasterEggActive ? "DEBAT DIMENANGKAN!" : "YOU WIN!"; 
+                title.style.color = "var(--win)"; trophyImg.src = "assets/gambar-trofi.png"; 
+            } else {
+                playSFX('sfx-lose');
+                title.innerText = isEasterEggActive ? "KALAH ARGUMEN!" : "YOU LOSE!"; 
+                title.style.color = "var(--lose)"; trophyImg.src = "assets/gambar-tengkorak.png"; 
+            }
+
+            setTimeout(() => { showScreen('result-screen'); }, 1500);
+        }
+
+        function rematch() {
+            playSFX('sfx-click');
+            playBGM('bgm-battle'); // Nyalakan lagi lagu arena
+            roundWin = 0; roundLose = 0;
+            document.getElementById('ui-p1-score').innerText = 0; document.getElementById('ui-p2-score').innerText = 0;
+            resetArenaUI(); showScreen('game-area');
+        }
+    </script>
+</body>
+</html>
